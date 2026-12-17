@@ -1,0 +1,41 @@
+# Local builds, tests and generated workspaces
+/dist/
+/work/
+/my-demo/
+/creative
+/creative.exe
+*.test
+*.out
+job-*/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+
+# Local configuration and Photoshop exchange
+.env
+.env.*
+!.env.example
+*.local.toml
+*.local.json
+creative-session.json
+creative-*.request.json
+creative-*.reply.json
+creative-*.closed.json
+
+# Keep source media and editing sidecars outside version control
+*.[aA][rR][wW]
+*.[dD][nN][gG]
+*.[nN][eE][fF]
+*.[cC][rR][23]
+*.[rR][aA][fF]
+*.[rR][wW]2
+*.[oO][rR][fF]
+*.[pP][eE][fF]
+*.[sS][rR][wW]
+*.[xX][mM][pP]
+*.[pP][sS][dDbB]
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[mM][pP]4
+*.[mM][oO][vV]

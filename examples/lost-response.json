@@ -1,0 +1,4 @@
+{
+  "request":{"op":"publish.commit","phase":"unknown"},
+  "facts":{"available":["api.publisher"],"authorized":true,"fresh":true,"budget_ok":true,"grant_matched":true}
+}

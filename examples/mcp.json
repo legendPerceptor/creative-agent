@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "creative": {
+      "command": "/absolute/path/to/creative",
+      "args": [
+        "serve",
+        "--input", "/absolute/path/to/photos",
+        "--work", "/absolute/path/to/creative-jobs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+body{padding:16px}sp-heading,sp-body,sp-detail,sp-button,sp-checkbox{display:block;margin-bottom:12px}#status{white-space:normal}
+</style></head><body>
+<sp-heading>Creative Runtime</sp-heading>
+<sp-body>仅连接当前文档，最长 15 分钟。Agent 可读取文档名称、尺寸和合成预览。请使用本机专用空目录，预览会保存在其中。</sp-body>
+<sp-checkbox id="copy">允许创建一份未保存的副本并可选锐化</sp-checkbox>
+<sp-button variant="cta" id="start">选择交换目录并连接</sp-button>
+<sp-button id="stop" disabled>停止接收新请求</sp-button>
+<sp-detail>连接状态</sp-detail>
+<sp-body id="status">未连接</sp-body>
+<sp-body>本面板不会保存或覆盖原件。创建副本后自动停止，检查副本请重新连接。</sp-body>
+<script src="panel.js"></script></body></html>

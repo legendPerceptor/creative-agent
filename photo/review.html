@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: file:">
+<title>选片工作台 · Creative Runtime</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121415;color:#edf0ef;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--accent:#d5f38b;--muted:#abb0b0;--line:#313435}
+main{max-width:1780px;margin:auto;padding:0 4vw 60px}header,.row,nav,.actions,.meta{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--line)}.brand{font-size:13px;letter-spacing:2px;font-weight:600}.brand:before{content:"";display:inline-block;width:11px;height:11px;background:var(--accent);transform:rotate(45deg);margin:0 14px 0 2px}
+.mono,.meta,small{font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--muted)}h1{font-size:clamp(30px,4vw,50px);font-weight:600;letter-spacing:-1.4px;margin:0}p{color:var(--muted);margin:5px 0}
+.title{padding:36px 0 26px;align-items:end}.stat{font:600 28px/1.3 ui-monospace,monospace;color:var(--accent)}.actions{gap:8px}
+button,select,input{font:inherit;background:#222526;border:1px solid #3a3d3e;color:inherit;padding:8px 14px;border-radius:7px;cursor:pointer}
+input{cursor:text;max-width:180px}button:hover,select:hover{border-color:#aaa}button:disabled{opacity:.45;cursor:default}button.primary{background:var(--accent);color:#141711;border:0;font-weight:600;padding:10px 18px}button[aria-pressed=true]{background:#434944;border-color:#6b7369}
+nav{position:sticky;top:0;background:#121415f7;z-index:1;padding:12px 0 16px;border-bottom:1px solid var(--line)}.results{padding:14px 0}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr));gap:25px 18px}
+article{min-width:0}figure{position:relative;display:flex;align-items:center;justify-content:center;margin:0;background:#080909;border-radius:6px;aspect-ratio:3/2;overflow:hidden}
+img{display:block;width:100%;height:100%;object-fit:contain}figure button{border:0;padding:0;width:100%;height:100%;background:none;position:absolute;inset:0}
+figure button:hover{filter:brightness(1.08)}article.picked figure{outline:2px solid var(--accent);outline-offset:2px}
+.meta{margin-top:11px;gap:6px}.meta button{padding:3px 9px;font-size:12px;color:#f0f1ef}.picked .meta button{background:var(--accent);color:#19210d;border-color:var(--accent)}
+.file{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500}.score{color:#d4d9d8}
+dialog{width:min(720px,95%);background:#191c1c;color:inherit;border:1px solid #393d3e;border-radius:10px;padding:20px}dialog::backdrop{background:#050606dd}dialog img{height:52vh;margin:14px 0;background:#0c0d0e}dialog strong{overflow-wrap:anywhere}details{margin:32px 0;color:var(--muted)}summary{cursor:pointer}li{overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:700px){nav{position:static}.title{padding:24px 0}button,select,input{font-size:13px;padding:7px 10px}.actions{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">CREATIVE RUNTIME</div><span class="mono">PHOTO / 01 &nbsp; · &nbsp; 本地复核</span></header>
+<div class="row title"><div><h1>选片工作台</h1><p>{{len .Assets}} 张照片 · {{.Groups}} 组 · 跳过 {{len .Skipped}} 项　按技术指标推荐，每组优先一张</p></div>
+<div class="actions"><span class="stat" id="count"></span><span>张已选</span><button id="export" class="primary">导出清单 ↓</button></div></div>
+<nav><div class="actions" id="tabs"><button data-filter="all">全部</button><button data-filter="picked">已选</button><button data-filter="similar">相似组</button></div>
+<div class="actions"><input type="search" id="q" placeholder="查找文件或编号" aria-label="搜索"><select id="sort" aria-label="排序"><option value="rank">技术评分</option><option value="group">按组查看</option><option value="path">文件名</option></select><button id="reset">恢复推荐</button></div></nav>
+<div class="row results"><small id="results" aria-live="polite"></small><small>点击预览查看指标 · 本页修改需导出保存，不会改动原片</small></div>
+<section id="grid"></section>
+<details><summary>评分说明与跳过记录</summary><p>分数仅衡量缩略图的细节、亮度与明暗截断。纹理、颗粒或刻意高调、低调的照片可能误判。预览未经 ICC 色彩管理，不能作为最终校色依据。</p><ul>{{range .Skipped}}<li>{{.Path}} · {{.Reason}}</li>{{end}}</ul></details>
+</main>
+<dialog id="preview"><div class="row"><strong id="filename"></strong><button id="close">关闭 ×</button></div><img id="big" alt="所选照片预览"><p id="metrics"></p><div class="row"><button id="prev">← 上一张</button><button class="primary" id="toggle"></button><button id="next">下一张 →</button></div></dialog>
+<script>
+'use strict';
+const data={{.}};
+const byId=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+let chosen=new Set(),filter='all',visible=[],active,changed=false;
+const groups=new Map();
+for(const a of data.assets)groups.set(a.group,(groups.get(a.group)||0)+1);
+function reset(){chosen=new Set(data.assets.filter(a=>a.pick).map(a=>a.id));draw()}
+function change(a){if(chosen.has(a.id))chosen.delete(a.id);else chosen.add(a.id);changed=true}
+function draw(){
+ const q=byId('q').value.trim().toLowerCase(),sort=byId('sort').value;
+ visible=data.assets.filter(a=>(filter==='all'||(filter==='picked'?chosen.has(a.id):groups.get(a.group)>1))&&(a.path+' '+a.id).toLowerCase().includes(q));
+ if(sort==='group')visible.sort((a,b)=>a.group-b.group);if(sort==='path')visible.sort((a,b)=>a.path.localeCompare(b.path));
+ for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(filter===b.dataset.filter));
+ byId('count').textContent=String(chosen.size).padStart(2,'0');byId('export').disabled=!chosen.size;
+ byId('results').textContent='显示 '+visible.length+' / '+data.assets.length+'　·　推荐 '+data.picks+' 张'+(changed?'　·　清单已修改':'');
+ const grid=byId('grid');grid.replaceChildren();
+ for(const a of visible){
+   const pick=chosen.has(a.id),card=el('article',undefined,pick?'picked':''),fig=el('figure'),view=el('button'),img=el('img');
+   img.loading='lazy';img.alt=a.path;img.src=a.thumb;view.append(img);view.onclick=()=>openPreview(a);fig.append(view);
+   const meta=el('div',undefined,'meta'),button=el('button',pick?'✓ 已选':'+ 选入');
+   button.onclick=()=>{change(a);draw()};button.setAttribute('aria-label',button.textContent+' '+a.id);
+   meta.append(el('span',a.id+(a.source==='embedded_jpeg'?' 预览':'')+' · G'+a.group+' ('+groups.get(a.group)+')'),el('span',a.metrics.score.toFixed(1)+' 分','score'),button);
+   const name=el('div',a.path,'file');name.title=a.path;card.append(fig,meta,name);grid.append(card);
+ }
+}
+const dlg=byId('preview');
+function openPreview(a){
+ active=a;byId('filename').textContent=a.id+' · '+a.path;byId('big').src=a.thumb;const m=a.metrics;
+ byId('metrics').textContent=(a.source==='embedded_jpeg'?'RAW 内嵌预览　':'')+a.width+' × '+a.height+'　细节 '+m.detail+'　亮度 '+m.luma+'　暗部截断 '+m.shadows+'%　高光截断 '+m.highlights+'%';
+ byId('toggle').textContent=chosen.has(a.id)?'取消选择':'选入清单';if(!dlg.open)dlg.showModal()
+}
+function move(n){if(visible.length)openPreview(visible[(visible.indexOf(active)+n+visible.length)%visible.length])}
+byId('close').onclick=()=>dlg.close();dlg.onclose=draw;byId('prev').onclick=()=>move(-1);byId('next').onclick=()=>move(1);
+byId('toggle').onclick=()=>{change(active);openPreview(active)};
+dlg.onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};
+for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{filter=b.dataset.filter;if(filter==='similar')byId('sort').value='group';draw()};
+byId('q').oninput=draw;byId('sort').onchange=draw;byId('reset').onclick=()=>{changed=false;reset()};
+byId('export').onclick=()=>{
+ const blob=new Blob([JSON.stringify({revision:data.revision,ids:[...chosen]},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='selection-'+data.revision.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);changed=false;draw()
+};
+reset();
+</script>
+</body>
+</html>

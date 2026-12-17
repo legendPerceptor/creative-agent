@@ -1,0 +1,4 @@
+{
+  "request": {"op":"ps.retouch","phase":"unsupported_no_effect","failed_provider":"mcp.photoshop"},
+  "facts": {"available":[],"authorized":true,"fresh":true,"budget_ok":true,"ui_allowed":true,"stream_ready":true}
+}
